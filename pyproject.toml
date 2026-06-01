@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-media-buying-assistant"
+version = "1.0.0"
+description = "Predict ad campaign performance and generate AI-powered media-buying recommendations."
+requires-python = ">=3.12"
+readme = "README.md"
+
+[tool.setuptools]
+packages = ["src", "api"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["src", "api"]
+omit = ["tests/*"]

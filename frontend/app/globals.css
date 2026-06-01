@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: #0b1020;
+  color: #e5e9f0;
+}
+
+.card {
+  @apply bg-panel border border-border rounded-2xl p-5 shadow-lg;
+}
+.hero {
+  background: linear-gradient(120deg, #6366f1 0%, #22d3ee 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

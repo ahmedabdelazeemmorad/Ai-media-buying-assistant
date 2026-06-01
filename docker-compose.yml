@@ -1,0 +1,81 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mediabuyer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-media_buying}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mediabuyer}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-mediabuyer}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-media_buying}
+      MLFLOW_TRACKING_URI: file:/app/mlruns
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-prod}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      INTEGRATIONS_MOCK: ${INTEGRATIONS_MOCK:-true}
+    volumes:
+      - ./models:/app/models
+      - ./mlruns:/app/mlruns
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # One-shot ETL + auto-train job (run with: docker compose run --rm etl).
+  etl:
+    build: .
+    command: python -m src.etl.pipeline --limit 500 --auto-train
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-mediabuyer}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-media_buying}
+      INTEGRATIONS_MOCK: ${INTEGRATIONS_MOCK:-true}
+    volumes:
+      - ./models:/app/models
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["jobs"]
+
+  dashboard:
+    build: .
+    command: streamlit run dashboard/app.py --server.port 8501 --server.address 0.0.0.0
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://api:8000
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-mediabuyer}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-media_buying}
+    volumes:
+      - ./models:/app/models
+    depends_on:
+      - api
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    depends_on:
+      - api
+
+  mlflow:
+    build: .
+    command: mlflow ui --host 0.0.0.0 --port 5000 --backend-store-uri file:/app/mlruns
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/app/mlruns
+
+volumes:
+  pgdata:
